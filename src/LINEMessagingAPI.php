@@ -56,7 +56,17 @@ class LINEMessagingAPI
         }
         Log::notice('Invalid reply token webhook event id = {webhookEventId}', ['webhookEventId' => $lineEventDto->webhookEventId]);
 
-        return $this->push($lineEventDto->userId, $messages, $notificationDisabled);
+        $recipientId = match ($lineEventDto->sourceType) {
+            'group' => $lineEventDto->groupId,
+            'room' => $lineEventDto->roomId,
+            default => $lineEventDto->userId,
+        };
+
+        if ($recipientId === null) {
+            return $response;
+        }
+
+        return $this->push($recipientId, $messages, $notificationDisabled);
     }
 
     /**
@@ -122,12 +132,12 @@ class LINEMessagingAPI
         );
     }
 
-    public function logPush(LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
+    public function logPush(?LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
     {
         LINEBotChatLog::query()
             ->create([
-                'line_user_profile_id' => $profile->id,
-                'user_id' => $profile->user_id,
+                'line_user_profile_id' => $profile?->id,
+                'user_id' => $profile?->user_id,
                 'type' => LINEEventType::PUSH,
                 'request_id' => $response->lineRequestId,
                 'request_status' => $response->status,
@@ -136,12 +146,12 @@ class LINEMessagingAPI
             ]);
     }
 
-    public function logReply(string $webhookEventId, LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
+    public function logReply(string $webhookEventId, ?LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
     {
         LINEBotChatLog::query()
             ->create([
-                'line_user_profile_id' => $profile->id,
-                'user_id' => $profile->user_id,
+                'line_user_profile_id' => $profile?->id,
+                'user_id' => $profile?->user_id,
                 'type' => LINEEventType::REPLY,
                 'webhook_event_id' => $webhookEventId,
                 'request_id' => $response->lineRequestId,
@@ -151,7 +161,7 @@ class LINEMessagingAPI
             ]);
     }
 
-    public function logReplyOrPush(string $webhookEventId, LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
+    public function logReplyOrPush(string $webhookEventId, ?LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
     {
         $this->logReply($webhookEventId, $profile, $messageObject, $response);
         if ($this->lastCall === 'reply') {

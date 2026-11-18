@@ -35,9 +35,11 @@ class HandleWebhook
         foreach ($payload['events'] as $event) {
             $dto = new LINEEventDto($event);
 
-            $profile = LINEUserProfile::query()->firstOrCreate(['line_user_id' => $dto->userId]);
+            $profile = $dto->userId !== null
+                ? LINEUserProfile::query()->firstOrCreate(['line_user_id' => $dto->userId])
+                : null;
 
-            if (! $profile->verify_code) {
+            if ($profile !== null && ! $profile->verify_code) {
                 $profile->genVerifyCode();
                 $profile->save();
             }
@@ -45,8 +47,11 @@ class HandleWebhook
             $log = new LINEBotChatLog;
             $log->type = $dto->eventType;
             $log->webhook_event_id = $dto->webhookEventId;
-            $log->line_user_profile_id = $profile->id;
-            $log->user_id = $profile->user_id;
+            $log->line_user_profile_id = $profile?->id;
+            $log->user_id = $profile?->user_id;
+            $log->source_type = $dto->sourceType;
+            $log->group_id = $dto->groupId;
+            $log->room_id = $dto->roomId;
             $log->payload = $event;
             $log->save();
 
@@ -66,7 +71,7 @@ class HandleWebhook
                 LINEEventType::JOIN => BotJoined::dispatch($event['dto'], $event['profile'], $event['log']),
                 LINEEventType::LEAVE => BotWasKicked::dispatch($event['dto'], $event['profile'], $event['log']),
                 LINEEventType::MEMBER_JOIN => MemberJoined::dispatch($event['dto'], $event['profile'], $event['log']),
-                LINEEventType::MEMBER_LEAVE => MemberLeft::dispathc($event['dto'], $event['profile'], $event['log']),
+                LINEEventType::MEMBER_LEAVE => MemberLeft::dispatch($event['dto'], $event['profile'], $event['log']),
                 LINEEventType::POSTBACK => PostbackReceived::dispatch($event['dto'], $event['profile'], $event['log']),
                 LINEEventType::VIDEO_VIEWING_COMPLETE => VideoViewCompleted::dispatch($event['dto'], $event['profile'], $event['log']),
                 LINEEventType::BEACON => BeaconConnected::dispatch($event['dto'], $event['profile'], $event['log']),

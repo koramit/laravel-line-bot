@@ -15,7 +15,7 @@ class BeaconConnected implements ShouldDispatchAfterCommit
 
     public function __construct(
         public LINEEventDto $dto,
-        public LINEUserProfile $profile,
+        public ?LINEUserProfile $profile,
         public LINEBotChatLog $log
     ) {}
 }

@@ -50,6 +50,15 @@ class LINEUserProfile extends Model
 {
     protected $table = 'line_user_profiles';
 
+    protected $fillable = [
+        'line_user_id',
+        'profile',
+        'verify_code',
+        'verified_at',
+        'user_id',
+        'unfollowed_at',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -110,6 +119,13 @@ class LINEUserProfile extends Model
             ->get(config('line.bot_get_user_profile_endpoint').$this->line_user_id);
 
         $profile = $response->json();
+
+        if (! $response->successful()
+            || ! is_array($profile)
+            || ($profile['userId'] ?? null) !== $this->line_user_id
+            || ! is_string($profile['displayName'] ?? null)) {
+            return;
+        }
 
         $this->profile = [
             'display_name' => $profile['displayName'] ?? null,

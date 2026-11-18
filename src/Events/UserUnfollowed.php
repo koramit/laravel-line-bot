@@ -15,16 +15,16 @@ class UserUnfollowed implements ShouldDispatchAfterCommit
 
     public LINEEventDto $dto;
 
-    public LINEUserProfile $profile;
+    public ?LINEUserProfile $profile;
 
     public LINEBotChatLog $log;
 
     public function __construct(
         LINEEventDto $dto,
-        LINEUserProfile $profile,
+        ?LINEUserProfile $profile,
         LINEBotChatLog $log
     ) {
-        $profile->unfollow();
+        $profile?->unfollow();
 
         $this->dto = $dto;
         $this->profile = $profile;

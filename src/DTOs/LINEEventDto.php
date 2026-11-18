@@ -14,6 +14,8 @@ readonly class LINEEventDto
 
     public ?string $groupId;
 
+    public ?string $roomId;
+
     public LINEEventType $eventType;
 
     public bool $isRedelivery;
@@ -70,6 +72,7 @@ readonly class LINEEventDto
         $this->sourceType = $flatten['source.type'];
         $this->userId = $flatten['source.userId'] ?? null;
         $this->groupId = $flatten['source.groupId'] ?? null;
+        $this->roomId = $flatten['source.roomId'] ?? null;
         $this->eventType = LINEEventType::fromLabel($flatten['type']);
         $this->isRedelivery = $flatten['deliveryContext.isRedelivery'];
         $this->isReadyToReply = $flatten['mode'] === 'active';

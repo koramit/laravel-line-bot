@@ -15,8 +15,11 @@ use Koramit\LaravelLINEBot\Enums\LINEEventType;
  * @property string|null $webhook_event_id
  * @property string|null $request_id
  * @property int $request_status
- * @property int $line_user_profile_id
- * @property int $user_id
+ * @property int|null $line_user_profile_id
+ * @property int|null $user_id
+ * @property string|null $source_type
+ * @property string|null $group_id
+ * @property string|null $room_id
  * @property \ArrayObject<array-key, mixed> $payload
  * @property Carbon|null $processed_at
  * @property Carbon|null $created_at
@@ -45,6 +48,20 @@ use Koramit\LaravelLINEBot\Enums\LINEEventType;
 class LINEBotChatLog extends Model
 {
     protected $table = 'line_bot_chat_logs';
+
+    protected $fillable = [
+        'type',
+        'webhook_event_id',
+        'request_id',
+        'request_status',
+        'line_user_profile_id',
+        'user_id',
+        'source_type',
+        'group_id',
+        'room_id',
+        'payload',
+        'processed_at',
+    ];
 
     protected function casts(): array
     {

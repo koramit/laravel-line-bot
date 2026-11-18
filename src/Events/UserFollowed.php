@@ -15,17 +15,17 @@ class UserFollowed implements ShouldDispatchAfterCommit
 
     public LINEEventDto $dto;
 
-    public LINEUserProfile $profile;
+    public ?LINEUserProfile $profile;
 
     public LINEBotChatLog $log;
 
     public function __construct(
         LINEEventDto $dto,
-        LINEUserProfile $profile,
+        ?LINEUserProfile $profile,
         LINEBotChatLog $log
     ) {
         if ($dto->isUnblocked === true) {
-            $profile->update(['unfollowed_at' => null]);
+            $profile?->update(['unfollowed_at' => null]);
         }
 
         $this->dto = $dto;

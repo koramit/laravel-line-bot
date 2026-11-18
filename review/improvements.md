@@ -1,0 +1,44 @@
+# Improvements
+
+Source review dated 2026-11-18. These are recommendations; implementation decisions remain open.
+
+## I1 — Strengthen account verification
+
+- Locations: `src/Models/LINEUserProfile.php` and `src/VerifyUser.php`.
+- Add expiration and attempt limits for verification codes.
+- Make allocation safe against concurrent requests: the current availability check and save are separate operations.
+- Bound generation attempts. Four-digit codes provide only 10,000 values, and exhausted pending codes can keep the generation loop running indefinitely.
+- Use a transaction and appropriate concurrency protection when unlinking old profiles and linking the selected profile.
+- Confirm how the consuming app authenticates users and limits verification attempts before defining the final policy.
+- Status: Not implemented.
+
+## I2 — Keep the channel secret out of the webhook URL
+
+- Locations: `src/route.php` and `src/Http/Middleware/VerifyLINEWebhook.php`.
+- A URL containing the secret can expose it through access logs and monitoring systems.
+- Authenticate requests using the existing body signature and use `hash_equals()` for signature comparison.
+- Plan a webhook URL transition for existing installations.
+- Status: Not implemented.
+
+## I3 — Add automated integration tests
+
+- No test suite was found during the initial review. A Testbench/PHPUnit suite now covers profile creation, anonymous webhooks, supported event dispatch, profile-fetch failures, outgoing log creation, reply fallback, and the schema upgrade on SQLite.
+- Cover migration installation on the intended database, model creation, webhook dispatch, duplicate delivery, HTTP failures and retries, account linking, and message construction.
+- Use HTTP fakes for API behavior and representative LINE event fixtures.
+- The review included small local reproductions for mass-assignment protection and the leading-placeholder bug, but not full Laravel integration testing.
+- Status: Partially implemented. Remaining coverage includes production database engines, webhook durability/deduplication, request retries, account linking, and message construction.
+
+## I4 — Provide and document a Laravel notification channel
+
+- The repository has a messaging client but no Laravel notification-channel implementation.
+- Add the channel integration if notifications should use Laravel's standard notification system.
+- Document `via()`, message conversion, recipient routing, queued notification behavior, and failure handling.
+- Also document webhook setup, listener examples, and account-linking usage.
+- Status: Not implemented.
+
+## Questions to resolve before affected fixes
+
+1. Which database engines do the consuming applications use?
+2. Group and multi-person conversation identity is now handled for incoming webhooks and reply fallback. Any broader group-specific behavior remains an application decision.
+
+Routine fixes that do not depend on these answers can proceed separately.
