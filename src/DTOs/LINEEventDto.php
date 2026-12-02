@@ -66,6 +66,8 @@ readonly class LINEEventDto
 
     public ?array $membership;
 
+    public ?string $unsendMessageId;
+
     public function __construct(array $event)
     {
         $flatten = collect($event)->dot();
@@ -98,5 +100,6 @@ readonly class LINEEventDto
         $this->beacon = $event['beacon'] ?? null;
         $this->accountLink = $event['link'] ?? null;
         $this->membership = $event['membership'] ?? null;
+        $this->unsendMessageId = $flatten['unsend.messageId'] ?? null;
     }
 }

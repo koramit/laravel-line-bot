@@ -91,6 +91,21 @@ class WebhookProfileTest extends TestCase
         $this->assertSame(0, LINEUserProfile::count());
     }
 
+    public function test_unsend_events_expose_the_unsent_message_id(): void
+    {
+        Event::fake([Events\MessageUnsent::class, Events\MessageReceived::class]);
+        $unsend = $this->event(['type' => 'user', 'userId' => 'Uknown'], 'unsend');
+        unset($unsend['replyToken'], $unsend['message']);
+        $unsend['unsend'] = ['messageId' => '325708'];
+
+        (new HandleWebhook)(['events' => [$unsend, $this->event()]]);
+
+        Event::assertDispatched(Events\MessageUnsent::class, fn ($event) => $event->dto->unsendMessageId === '325708'
+            && $event->dto->messageId === null
+            && $event->dto->replyToken === null);
+        Event::assertDispatched(Events\MessageReceived::class, fn ($event) => $event->dto->unsendMessageId === null);
+    }
+
     public function test_follow_and_unfollow_still_update_identified_profiles(): void
     {
         Event::fake([Events\UserFollowed::class, Events\UserUnfollowed::class]);

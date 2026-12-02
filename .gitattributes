@@ -9,7 +9,9 @@
 /.php-cs-fixer.cache          export-ignore
 /.php-cs-fixer.php            export-ignore
 /.php-cs-fixer.tests.cache    export-ignore
+/phpunit.xml                  export-ignore
 /phpunit.xml.dist             export-ignore
 /psalm-baseline.xml           export-ignore
 /psalm.xml                    export-ignore
+/review                       export-ignore
 /tests                        export-ignore

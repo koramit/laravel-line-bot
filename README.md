@@ -24,7 +24,7 @@ LINE_VALIDATE_MESSAGE_OBJECT_ENDPOINT=https://api.line.me/v2/bot/message/validat
 LINE_API_TIMEOUT_SECONDS=12
 LINE_API_CONNECT_TIMEOUT_SECONDS=4
 LINE_API_RETRY_TIMES=3
-LINE_API_RETRY_DELAY_MILLISECONDS=200
+LINE_API_RETRY_DELAY_MILLISECONDS=500
 LINE_WEBHOOK_PROCESSING_TIMEOUT_SECONDS=300
 ```
 
@@ -132,6 +132,8 @@ When the user ID is missing, the package logs and dispatches the event without
 creating a profile or verification code. The log retains the raw event payload
 and conversation identity. `$dto->groupId` and `$dto->roomId` identify group and
 multi-person chats separately from a user.
+For an `unsend` event, `$dto->unsendMessageId` holds the ID of the message the
+user unsent; it is null for every other event type.
 
 For example, a listener can reply without requiring a profile:
 
