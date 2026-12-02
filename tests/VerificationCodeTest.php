@@ -37,8 +37,7 @@ class VerificationCodeTest extends TestCase
     public static function codeLengths(): array
     {
         return [
-            'minimum' => [1],
-            'default length' => [4],
+            'minimum and default length' => [4],
             'six digits' => [6],
             'environment string' => ['8'],
             'maximum' => [12],
@@ -55,14 +54,23 @@ class VerificationCodeTest extends TestCase
             $profile->genVerifyCode();
             $this->fail('Expected an unsupported verification-code length to fail.');
         } catch (InvalidArgumentException $exception) {
-            $this->assertSame('line.bot_verify_code_length must be between 1 and 12 digits.', $exception->getMessage());
+            $this->assertSame('line.bot_verify_code_length must be between 4 and 12 digits.', $exception->getMessage());
             $this->assertSame('0012', $profile->verify_code);
         }
     }
 
     public static function invalidCodeLengths(): array
     {
-        return ['zero' => [0], 'negative' => [-1], 'too long' => [13], 'environment string' => ['13']];
+        return [
+            'zero' => [0],
+            'negative' => [-1],
+            'one digit' => [1],
+            'two digits' => [2],
+            'three digits' => [3],
+            'below minimum environment string' => ['3'],
+            'too long' => [13],
+            'above maximum environment string' => ['13'],
+        ];
     }
 
     public function test_missing_length_configuration_uses_the_four_digit_default(): void

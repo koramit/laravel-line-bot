@@ -57,7 +57,7 @@ avoid truncating codes; earlier package versions can still use that column.
 ## Verification-code length
 
 Use `LINE_BOT_VERIFY_CODE_LENGTH` (Laravel config key
-`line.bot_verify_code_length`) to choose 1–12 digits in new codes.
+`line.bot_verify_code_length`) to choose 4–12 digits in new codes.
 The default is four digits. Lengths outside this range throw
 `InvalidArgumentException` before replacing a code. For example:
 
