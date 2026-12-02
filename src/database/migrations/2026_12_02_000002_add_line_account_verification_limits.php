@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Koramit\LaravelLINEBot\Support\UserIdColumn;
 
 return new class extends Migration
 {
@@ -22,7 +23,8 @@ return new class extends Migration
 
         Schema::create('line_verification_failures', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            UserIdColumn::add($table);
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
             $table->unsignedBigInteger('failed_at');
             $table->index(['user_id', 'failed_at']);
         });

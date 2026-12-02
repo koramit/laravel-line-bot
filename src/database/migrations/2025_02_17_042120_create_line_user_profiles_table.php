@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Koramit\LaravelLINEBot\Support\UserIdColumn;
 
 return new class extends Migration
 {
@@ -17,7 +18,7 @@ return new class extends Migration
             $table->dateTime('verified_at')->nullable();
             $table->string('line_user_id', 33)->unique();
             $table->string('profile', 2048)->nullable();
-            $table->unsignedBigInteger('user_id')->nullable()->index();
+            UserIdColumn::add($table)->nullable()->index();
             $table->foreign('user_id')->references('id')->on('users');
             $table->dateTime('unfollowed_at')->nullable();
             $table->timestamps();
@@ -31,7 +32,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('request_status')->default(200);
             $table->unsignedInteger('line_user_profile_id')->index();
             $table->foreign('line_user_profile_id')->references('id')->on('line_user_profiles');
-            $table->unsignedBigInteger('user_id')->nullable()->index();
+            UserIdColumn::add($table)->nullable()->index();
             $table->foreign('user_id')->references('id')->on('users');
             $table->jsonb('payload');
             $table->dateTime('processed_at')->nullable();

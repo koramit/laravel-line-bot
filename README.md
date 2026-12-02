@@ -43,6 +43,14 @@ aligns the profile foreign key with the package's 32-bit profile primary key.
 Existing logs are preserved; their new conversation fields remain null.
 Rollback refuses to make the profile required while logs without a profile exist.
 
+Migrations that reference `users` create `user_id` with the same integer type as
+`users.id`, so they work whether the users table uses `id()` (unsigned bigint)
+or `increments()` (unsigned int). MySQL and MariaDB reject a foreign key whose
+type differs from the referenced key. A non-integer `users.id` is not supported.
+v0.6.0's `add_line_account_verification_limits` migration always used a bigint
+`user_id`; if it failed on MySQL or MariaDB, undo its partial changes before
+migrating again, because those databases do not roll back schema changes.
+
 The `create_line_webhook_events_table` migration adds the incoming event inbox.
 Publish and run this migration before enabling the updated webhook handler.
 The inbox starts tracking new deliveries; existing chat logs are not backfilled.
