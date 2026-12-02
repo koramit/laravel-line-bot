@@ -65,6 +65,7 @@ class MessagingAPILoggingTest extends TestCase
         $this->assertSame(1, LINEBotChatLog::count());
         $log = LINEBotChatLog::firstOrFail();
         $this->assertSame(LINEEventType::PUSH, $log->type);
+        $this->assertSame($dto->webhookEventId, $log->webhook_event_id);
         $this->assertSame($status, $log->request_status);
         $this->assertSame($status === 409 ? $acceptedId : $requestId, $log->request_id);
         $this->assertSame('Hello', $log->payload[0]['text']);
@@ -93,7 +94,9 @@ class MessagingAPILoggingTest extends TestCase
         $api->logReplyOrPush('event-id', null, $message, $response);
 
         $this->assertSame(1, LINEBotChatLog::count());
-        $this->assertSame(LINEEventType::PUSH, LINEBotChatLog::firstOrFail()->type);
+        $log = LINEBotChatLog::firstOrFail();
+        $this->assertSame(LINEEventType::PUSH, $log->type);
+        $this->assertSame('event-id', $log->webhook_event_id);
     }
 
     public function test_method_is_kept_with_each_response_when_clients_are_reused_or_replaced(): void

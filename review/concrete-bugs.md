@@ -17,6 +17,7 @@ Source review dated 2026-11-18. Highest-priority bugs are tracked separately in 
 - After reply-to-push fallback, `logReplyOrPush()` therefore records the push response as a reply. It also writes a reply log unconditionally, even when it subsequently writes a push log.
 - Suggested fix: track the actual sending method explicitly and write the corresponding log once.
 - Status: Fixed. Reply and push responses carry an explicit sending method. `logReplyOrPush()` writes exactly one corresponding log without relying on client state. Tests cover direct sends, fallback success/failure/accepted retries, missing fallback recipients, and delayed logging across reused or different client instances. Manually constructed responses without a sending method must use explicit logging methods or set the sending method.
+- Follow-up: `logReplyOrPush()` now saves the supplied webhook event ID on push logs, including successful and failed fallback pushes. Standalone `logPush()` logs have a null webhook event ID.
 
 ## B3 — Verification-code length configuration is inconsistent
 

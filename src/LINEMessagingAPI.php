@@ -130,11 +130,17 @@ class LINEMessagingAPI
 
     public function logPush(?LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
     {
+        $this->writePushLog($profile, $messageObject, $response, null);
+    }
+
+    private function writePushLog(?LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response, ?string $webhookEventId): void
+    {
         LINEBotChatLog::query()
             ->create([
                 'line_user_profile_id' => $profile?->id,
                 'user_id' => $profile?->user_id,
                 'type' => LINEEventType::PUSH,
+                'webhook_event_id' => $webhookEventId,
                 'request_id' => $response->lineAcceptedRequestId ?? $response->lineRequestId,
                 'request_status' => $response->status,
                 'processed_at' => now(),
@@ -164,7 +170,7 @@ class LINEMessagingAPI
     {
         match ($response->sendingMethod) {
             LINEEventType::REPLY => $this->logReply($webhookEventId, $profile, $messageObject, $response),
-            LINEEventType::PUSH => $this->logPush($profile, $messageObject, $response),
+            LINEEventType::PUSH => $this->writePushLog($profile, $messageObject, $response, $webhookEventId),
             default => throw new InvalidArgumentException('Response has no reply or push sending method. Use logReply() or logPush() explicitly.'),
         };
     }

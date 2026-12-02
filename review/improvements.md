@@ -10,7 +10,8 @@ Source review dated 2026-11-18. These are recommendations; implementation decisi
 - Bound generation attempts. Four-digit codes provide only 10,000 values, and exhausted pending codes can keep the generation loop running indefinitely.
 - Use a transaction and appropriate concurrency protection when unlinking old profiles and linking the selected profile.
 - Confirm how the consuming app authenticates users and limits verification attempts before defining the final policy.
-- Status: Not implemented.
+- Status: Implemented. Pending codes expire after 10 minutes. The app account can make up to five failed submissions in a rolling 15-minute window. A unique index and bounded retries protect code allocation, and account-row and profile-row locks serialize consumption and relinking. The upgrade clears codes issued without expiry metadata and preserves account links. See the README for the signed-in host flow.
+- Verification: SQLite regression suite and live PostgreSQL 15 and MariaDB 13 checks passed. Live checks included conflicting code allocation, concurrent redemption and relinking, and parallel submissions against the same account. Oracle MySQL remains unverified.
 
 ## I2 — Keep the channel secret out of the webhook URL
 

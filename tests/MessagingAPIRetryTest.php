@@ -101,6 +101,7 @@ class MessagingAPIRetryTest extends TestCase
 
         $api->logPush(null, $message, $response);
         $log = LINEBotChatLog::firstOrFail();
+        $this->assertNull($log->webhook_event_id);
         $this->assertSame($acceptedId, $log->request_id);
         $this->assertSame(409, $log->request_status);
         $this->assertSame($data['sentMessages'][0], $log->payload[0]['sentMessage']);

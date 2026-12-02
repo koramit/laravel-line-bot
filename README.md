@@ -54,7 +54,36 @@ generating codes longer than the old column allowed. Existing codes and profile
 links are preserved. Its rollback intentionally retains the wider column to
 avoid truncating codes; earlier package versions can still use that column.
 
-## Verification-code length
+The `add_line_account_verification_limits` migration adds code expiration, a
+unique code index, and a table for failed attempts. It clears previously stored
+codes because their issue times are unknown. Existing account links are preserved.
+Users with pending codes can request a fresh one from the bot after the upgrade.
+Rollback clears any outstanding codes before removing expiration.
+
+## Account verification
+
+An identified LINE webhook issues a code for an unverified LINE profile when it
+has no active code. Codes are valid for **10 minutes** from issuance. Subsequent
+webhooks reuse the active code until it expires. To deliver a code, the host
+app's listener checks `$event->profile?->hasPendingVerifyCode()` and sends
+`$event->profile->verify_code` in a direct chat. After expiry, the user can ask
+the bot for a fresh code. For issuance outside the webhook handler, call
+`$profile->ensurePendingVerifyCode()` on a saved profile and use the returned
+profile.
+
+The user enters the code in the signed-in host app. Pass the authenticated
+account's ID to `(new VerifyUser)($code, $userId)` outside any surrounding
+database transaction so failed attempts can commit. On success it consumes the
+code and atomically replaces the account's previous LINE link, if any.
+
+The package records failed submissions per app account. After **five failures
+in a rolling 15-minute window**, further attempts are blocked until the oldest
+failure leaves the window. A successful link leaves recent failures in that
+window. `InvalidLINEBotVerifyCode` indicates an invalid, expired, or used code.
+Catch its subclass `LINEVerificationAttemptLimitExceeded` first to handle the
+limit and read `retryAfterSeconds`.
+
+### Verification-code length
 
 Use `LINE_BOT_VERIFY_CODE_LENGTH` (Laravel config key
 `line.bot_verify_code_length`) to choose 4–12 digits in new codes.
@@ -67,9 +96,9 @@ LINE_BOT_VERIFY_CODE_LENGTH=6
 
 The database column has a fixed storage capacity of 12 characters, independent
 of the generated digit count. Changing from four to six digits therefore does not
-require another column resize once the expansion migration has run. Previously
-issued codes keep their original value and length. The old
-`line.verify_code_length` key is no longer used by the package.
+require another column resize once the expansion migration has run. Active codes
+keep their original value and length until they expire or are used. The package
+reads the length from `line.bot_verify_code_length`.
 
 ## Webhooks and optional profiles
 
@@ -121,8 +150,9 @@ of attempting a push without a recipient.
 Responses from `reply()`, `push()`, and `replyOrPush()` include `sendingMethod`
 (`LINEEventType::REPLY` or `LINEEventType::PUSH`). `logReplyOrPush()` uses that
 response field to write one log for the actual sending method, including failed
-sends. A fallback push is logged as a push. Logging remains correct if other
-requests run before logging or if a different API client instance writes the log.
+sends. Both reply and push logs written through `logReplyOrPush()` store the
+supplied webhook event ID. Logging remains correct if other requests run before
+logging or if a different API client instance writes the log.
 
 If you construct a response DTO manually, use `logReply()` or `logPush()`
 explicitly, or pass `sendingMethod` to its constructor. `logReplyOrPush()` throws

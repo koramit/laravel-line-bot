@@ -142,17 +142,12 @@ class HandleWebhook
             if ($stored->chat_log_id !== null) {
                 $log = $stored->chatLog()->firstOrFail();
 
-                return [$dto, $log->lineProfile, $log];
+                return [$dto, $log->lineProfile?->ensurePendingVerifyCode(), $log];
             }
 
             $profile = $dto->userId !== null
-                ? LINEUserProfile::query()->firstOrCreate(['line_user_id' => $dto->userId])
+                ? LINEUserProfile::query()->firstOrCreate(['line_user_id' => $dto->userId])->ensurePendingVerifyCode()
                 : null;
-
-            if ($profile !== null && ! $profile->verify_code) {
-                $profile->genVerifyCode();
-                $profile->save();
-            }
 
             $log = LINEBotChatLog::query()->create([
                 'type' => $dto->eventType,
@@ -168,7 +163,7 @@ class HandleWebhook
             $stored->save();
 
             return [$dto, $profile, $log];
-        });
+        }, 3);
     }
 
     private function dispatch(LINEEventDto $dto, ?LINEUserProfile $profile, LINEBotChatLog $log): void

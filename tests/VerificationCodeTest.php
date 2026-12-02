@@ -87,7 +87,9 @@ class VerificationCodeTest extends TestCase
 
     public function test_length_change_preserves_existing_pending_codes(): void
     {
-        $oldProfile = LINEUserProfile::create(['line_user_id' => 'Uold', 'verify_code' => '0012']);
+        $oldProfile = LINEUserProfile::create([
+            'line_user_id' => 'Uold', 'verify_code' => '0012', 'verify_code_expires_at' => now()->addMinutes(10),
+        ]);
         config(['line.bot_verify_code_length' => 6]);
         $newProfile = LINEUserProfile::create(['line_user_id' => 'Unew']);
         $newProfile->genVerifyCode();
