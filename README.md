@@ -94,6 +94,17 @@ public function handle(MessageReceived $event): void
 For a direct chat without a user ID, it returns the failed reply response instead
 of attempting a push without a recipient.
 
+Responses from `reply()`, `push()`, and `replyOrPush()` include `sendingMethod`
+(`LINEEventType::REPLY` or `LINEEventType::PUSH`). `logReplyOrPush()` uses that
+response field to write one log for the actual sending method, including failed
+sends. A fallback push is logged as a push. Logging remains correct if other
+requests run before logging or if a different API client instance writes the log.
+
+If you construct a response DTO manually, use `logReply()` or `logPush()`
+explicitly, or pass `sendingMethod` to its constructor. `logReplyOrPush()` throws
+`InvalidArgumentException` before writing a log when the response has no valid
+reply/push sending method. No database migration is needed for this logging fix.
+
 ## Durable webhooks without a queue worker
 
 The webhook endpoint stores the entire batch in `line_webhook_events` in a

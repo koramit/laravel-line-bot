@@ -8,6 +8,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Koramit\LaravelLINEBot\DTOs\LINEEventDto;
 use Koramit\LaravelLINEBot\DTOs\LINEMessagingAPIResponseDto;
 use Koramit\LaravelLINEBot\Enums\LINEEventType;
@@ -17,8 +18,6 @@ use Koramit\LaravelLINEBot\Models\LINEUserProfile;
 
 class LINEMessagingAPI
 {
-    protected string $lastCall = '';
-
     /**
      * @throws LINEMessagingAPIRequestException
      */
@@ -28,7 +27,7 @@ class LINEMessagingAPI
             'to' => $lineUserId,
             'messages' => $messages->get(),
             'notificationDisabled' => $notificationDisabled,
-        ]);
+        ])->withSendingMethod(LINEEventType::PUSH);
     }
 
     /**
@@ -36,13 +35,11 @@ class LINEMessagingAPI
      */
     public function reply(string $replyToken, LINEMessageObject $messages, bool $notificationDisabled = false): LINEMessagingAPIResponseDto
     {
-        $this->lastCall = 'reply';
-
         return $this->makePost(config('line.bot_reply_endpoint'), [
             'replyToken' => $replyToken,
             'messages' => $messages->get(),
             'notificationDisabled' => $notificationDisabled,
-        ]);
+        ])->withSendingMethod(LINEEventType::REPLY);
     }
 
     /**
@@ -160,16 +157,16 @@ class LINEMessagingAPI
             ]);
     }
 
+    /**
+     * @throws InvalidArgumentException
+     */
     public function logReplyOrPush(string $webhookEventId, ?LINEUserProfile $profile, LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): void
     {
-        $this->logReply($webhookEventId, $profile, $messageObject, $response);
-        if ($this->lastCall === 'reply') {
-            $this->lastCall = '';
-
-            return;
-        }
-
-        $this->logPush($profile, $messageObject, $response);
+        match ($response->sendingMethod) {
+            LINEEventType::REPLY => $this->logReply($webhookEventId, $profile, $messageObject, $response),
+            LINEEventType::PUSH => $this->logPush($profile, $messageObject, $response),
+            default => throw new InvalidArgumentException('Response has no reply or push sending method. Use logReply() or logPush() explicitly.'),
+        };
     }
 
     protected function mergeRequestResponseToSentMessages(LINEMessageObject $messageObject, LINEMessagingAPIResponseDto $response): array

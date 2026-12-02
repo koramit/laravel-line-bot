@@ -2,6 +2,8 @@
 
 namespace Koramit\LaravelLINEBot\DTOs;
 
+use Koramit\LaravelLINEBot\Enums\LINEEventType;
+
 readonly class LINEMessagingAPIResponseDto
 {
     public function __construct(
@@ -10,7 +12,20 @@ readonly class LINEMessagingAPIResponseDto
         public array $data,
         public ?string $body,
         public ?string $lineAcceptedRequestId = null,
+        public ?LINEEventType $sendingMethod = null,
     ) {}
+
+    public function withSendingMethod(LINEEventType $sendingMethod): self
+    {
+        return new self(
+            $this->status,
+            $this->lineRequestId,
+            $this->data,
+            $this->body,
+            $this->lineAcceptedRequestId,
+            $sendingMethod,
+        );
+    }
 
     public function isAccepted(): bool
     {
