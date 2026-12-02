@@ -82,7 +82,7 @@ class LINEMessageObject
 
             $keyStartPos = Str::position($text, '{', $offset);
             $keyEndPos = Str::position($text, '}', $keyStartPos);
-            if (! $keyStartPos || ! $keyEndPos) {
+            if ($keyStartPos === false || $keyEndPos === false) {
                 throw new InvalidSubstitutionKeyException;
             }
 

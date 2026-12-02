@@ -8,7 +8,7 @@ Source review dated 2026-11-18. Highest-priority bugs are tracked separately in 
 - Position `0` is treated as failure by `if (! $keyStartPos || ! $keyEndPos)`.
 - Locally reproduced: `textV2('{emoji} hello', [new Emoji('p', 'e')])` throws `InvalidSubstitutionKeyException`.
 - Suggested fix: compare search results with `=== false` and verify placeholders at the beginning and later positions.
-- Status: Not fixed.
+- Status: Fixed. Strict false comparisons accept position zero. Regression tests cover leading, middle, trailing, standalone, Unicode-prefixed, and adjacent placeholders, plus malformed or mismatched placeholders.
 
 ## B2 — Fallback pushes are logged as replies
 
