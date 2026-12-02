@@ -27,7 +27,7 @@ Source review dated 2026-11-18. These are recommendations; implementation decisi
 - Cover migration installation on the intended database, model creation, webhook dispatch, duplicate delivery, HTTP failures and retries, account linking, and message construction.
 - Use HTTP fakes for API behavior and representative LINE event fixtures.
 - The review included small local reproductions for mass-assignment protection and the leading-placeholder bug, but not full Laravel integration testing.
-- Status: Partially implemented. Outgoing HTTP retry coverage now includes retry-key reuse, transport/server failures, accepted retries, endpoint restrictions, and non-JSON responses. Remaining coverage includes production database engines and real parallel database contention, account linking, and message construction.
+- Status: Implemented for the SQLite integration suite. Coverage includes migration upgrades, model creation, webhook dispatch and deduplication, HTTP failures and retries, account relinking, and message payload construction. I1 records live account verification checks on PostgreSQL and MariaDB. Live database coverage for webhook inbox processing and the chat log migration remains incomplete (P2 and P4).
 
 ## I4 — Provide and document a Laravel notification channel
 

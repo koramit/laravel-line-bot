@@ -4,6 +4,7 @@ namespace Koramit\LaravelLINEBot\Tests;
 
 use Koramit\LaravelLINEBot\DTOs\Emoji;
 use Koramit\LaravelLINEBot\DTOs\Mention;
+use Koramit\LaravelLINEBot\DTOs\PostbackAction;
 use Koramit\LaravelLINEBot\Exceptions\InvalidSubstitutionKeyException;
 use Koramit\LaravelLINEBot\LINEMessageObject;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -11,6 +12,49 @@ use PHPUnit\Framework\TestCase;
 
 class LINEMessageObjectTest extends TestCase
 {
+    public function test_text_message_maps_emoji_positions_and_quote_token(): void
+    {
+        $message = (new LINEMessageObject)->text(
+            'Hi $ there $',
+            [new Emoji('product', 'first'), new Emoji('product', 'second')],
+            'quote-token',
+        );
+
+        $this->assertSame([[
+            'type' => 'text',
+            'text' => 'Hi $ there $',
+            'quoteToken' => 'quote-token',
+            'emojis' => [
+                ['index' => 3, 'productId' => 'product', 'emojiId' => 'first'],
+                ['index' => 11, 'productId' => 'product', 'emojiId' => 'second'],
+            ],
+        ]], $message->get());
+    }
+
+    public function test_sticker_message_and_quick_reply_actions_are_combined(): void
+    {
+        $message = (new LINEMessageObject)
+            ->sticker('package', 'sticker', 'quote-token')
+            ->quickReply([new PostbackAction('Choose', 'choice=one')]);
+
+        $this->assertSame([[
+            'type' => 'sticker',
+            'packageId' => 'package',
+            'stickerId' => 'sticker',
+            'quoteToken' => 'quote-token',
+            'quickReply' => [
+                'items' => [[
+                    'type' => 'action',
+                    'action' => [
+                        'type' => 'postback',
+                        'label' => 'Choose',
+                        'data' => 'choice=one',
+                    ],
+                ]],
+            ],
+        ]], $message->get());
+    }
+
     #[DataProvider('emojiPositions')]
     public function test_text_v2_accepts_placeholders_at_the_start_and_later_positions(string $text): void
     {
