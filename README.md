@@ -243,6 +243,84 @@ recovery also does not renew the original reply token. Check [LINE's reply-token
 restrictions](https://developers.line.biz/en/reference/messaging-api/nojs/#send-reply-message)
 and account for expired or already-used tokens when handling recovered events.
 
+## Laravel notifications
+
+To send LINE push messages through [Laravel Notifications](https://laravel.com/docs/11.x/notifications#custom-channels),
+return `LINEChannel::class` from `via()` and build a `LINEMessageObject` in
+`toLine()`.
+
+```php
+namespace App\Notifications;
+
+use Illuminate\Notifications\Notification;
+use Koramit\LaravelLINEBot\Channels\LINEChannel;
+use Koramit\LaravelLINEBot\LINEMessageObject;
+
+class OrderShipped extends Notification
+{
+    public function via(object $notifiable): array
+    {
+        return [LINEChannel::class];
+    }
+
+    public function toLine(object $notifiable): LINEMessageObject
+    {
+        return (new LINEMessageObject)->text('Your order has shipped.');
+    }
+}
+```
+
+On your `User` model, use Laravel's `Notifiable` trait and define
+`routeNotificationForLine()`. This example looks up the current verified link
+created through [account verification](#account-verification) and excludes users
+who unfollowed the bot.
+
+```php
+use Illuminate\Notifications\Notification;
+use Koramit\LaravelLINEBot\Models\LINEUserProfile;
+
+public function routeNotificationForLine(Notification $notification): ?string
+{
+    if (! $this->exists) {
+        return null;
+    }
+
+    return LINEUserProfile::query()
+        ->where('user_id', $this->getKey())
+        ->whereNotNull('verified_at')
+        ->whereNull('unfollowed_at')
+        ->value('line_user_id');
+}
+```
+
+```php
+use App\Notifications\OrderShipped;
+use Illuminate\Support\Facades\Notification;
+
+$user->notify(new OrderShipped);
+
+// Send to a known LINE recipient without a local User model.
+Notification::route('line', $lineRecipientId)->notify(new OrderShipped);
+```
+
+The route accepts one LINE user, group, or room ID per send. A `null` route
+skips the API call. Laravel may still emit `NotificationSent` with a `null`
+response when the channel skips a send. For an accepted push, the event's
+`response` is a `LINEMessagingAPIResponseDto`. If your application needs chat
+logs for notification pushes, record them explicitly.
+
+`notify()` runs in the current process by default. To send in the background,
+implement `ShouldQueue`, use the `Queueable` trait, and run a worker for your
+asynchronous queue connection. Laravel resolves the route and builds the message
+when the job runs. Use `notifyNow()` to send immediately. Incoming webhook
+processing continues to use [deferred callbacks](#durable-webhooks-without-a-queue-worker).
+
+If LINE returns a response that `isAccepted()` rejects, the channel throws
+`LINENotificationFailedException`, which exposes the API response in `$response`.
+Transport errors throw `LINEMessagingAPIRequestException`, the parent exception.
+A retry of the entire notification job starts a new push with a new retry key.
+See [push request retries](#push-request-retries) for the scope of the API retry key.
+
 ## Push request retries
 
 Every `push()` call generates a UUID and sends it as `X-Line-Retry-Key` on the

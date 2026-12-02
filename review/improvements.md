@@ -31,11 +31,7 @@ Source review dated 2026-11-18. These are recommendations; implementation decisi
 
 ## I4 — Provide and document a Laravel notification channel
 
-- The repository has a messaging client but no Laravel notification-channel implementation.
-- Add the channel integration if notifications should use Laravel's standard notification system.
-- Document `via()`, message conversion, recipient routing, queued notification behavior, and failure handling.
-- Also document webhook setup, listener examples, and account-linking usage.
-- Status: Not implemented.
+- Status: Implemented. `LINEChannel` uses `toLine()` and the notifiable's `line` route to send through the existing push client. The README covers setup, linked recipients, on-demand delivery, queues, and failure handling alongside the webhook and account verification examples.
 
 ## Questions to resolve before affected fixes
 
