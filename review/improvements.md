@@ -19,7 +19,7 @@ Source review dated 2026-11-18. These are recommendations; implementation decisi
 - A URL containing the secret can expose it through access logs and monitoring systems.
 - Authenticate requests using the existing body signature and use `hash_equals()` for signature comparison.
 - Plan a webhook URL transition for existing installations.
-- Status: Not implemented.
+- Status: Implemented. `/line-webhook` authenticates with the raw-body HMAC signature and constant-time comparison. The middleware rejects requests when the configured channel secret is missing or blank. The previous secret-bearing path remains available during the documented transition. No queue worker is required.
 
 ## I3 — Add automated integration tests
 

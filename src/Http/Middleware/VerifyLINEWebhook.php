@@ -10,7 +10,10 @@ class VerifyLINEWebhook
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $channelSecret = (string) config('line.bot_channel_secret');
+        $channelSecret = config('line.bot_channel_secret');
+        if (! is_string($channelSecret) || trim($channelSecret) === '') {
+            abort(404);
+        }
 
         if ($request->route('botChannelSecret') !== null
             && ! hash_equals($channelSecret, (string) $request->route('botChannelSecret'))) {

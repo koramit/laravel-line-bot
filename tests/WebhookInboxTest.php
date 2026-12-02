@@ -16,7 +16,9 @@ use Koramit\LaravelLINEBot\Http\Middleware\VerifyLINEWebhook;
 use Koramit\LaravelLINEBot\Models\LINEBotChatLog;
 use Koramit\LaravelLINEBot\Models\LINEWebhookEvent;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class WebhookInboxTest extends TestCase
 {
@@ -60,6 +62,33 @@ class WebhookInboxTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_X_LINE_SIGNATURE' => base64_encode(str_repeat('x', 32)),
         ], json_encode(['events' => []], JSON_THROW_ON_ERROR))->assertNotFound();
+    }
+
+    #[DataProvider('unconfiguredChannelSecrets')]
+    public function test_middleware_rejects_an_unconfigured_secret_before_reading_the_body(?string $secret): void
+    {
+        config(['line.bot_channel_secret' => $secret]);
+        $request = new class extends Request
+        {
+            public function getContent(bool $asResource = false): never
+            {
+                throw new LogicException('The middleware must reject the request before reading its body.');
+            }
+        };
+
+        $this->expectException(NotFoundHttpException::class);
+        (new VerifyLINEWebhook)->handle($request, function () {
+            $this->fail('An unconfigured channel secret must stop the request.');
+        });
+    }
+
+    public static function unconfiguredChannelSecrets(): array
+    {
+        return [
+            'unset' => [null],
+            'empty' => [''],
+            'whitespace only' => [" \t"],
+        ];
     }
 
     public function test_events_are_committed_before_acknowledgement_and_processed_later(): void
