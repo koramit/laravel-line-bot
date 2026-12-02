@@ -8,5 +8,7 @@ Route::middlewareGroup('line-webhook', [VerifyLINEWebhook::class]);
 
 Route::middleware('line-webhook')
     ->group(function () {
-        Route::post('/line-webhook/{botChannelSecret}', LINEWebhookController::class);
+        Route::post('/line-webhook', LINEWebhookController::class);
+        Route::post('/line-webhook/{botChannelSecret}', LINEWebhookController::class)
+            ->name('line-webhook.legacy');
     });

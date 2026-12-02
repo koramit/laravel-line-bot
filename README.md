@@ -102,6 +102,20 @@ reads the length from `line.bot_verify_code_length`.
 
 ## Webhooks and optional profiles
 
+Set the LINE Developers Console webhook URL to `https://your-app.example/line-webhook`.
+The channel secret is not part of this URL. Requests are authenticated with LINE's
+`X-Line-Signature` header, calculated over the raw request body using
+`LINE_BOT_CHANNEL_SECRET`.
+
+For existing installations, the previous
+`/line-webhook/{channel-secret}` URL remains available as a compatibility route
+during this transition. Update the URL in the LINE Developers Console and verify
+that webhook deliveries succeed before removing the old route in a future major
+release. Both URLs require a valid body signature. Rotate the channel secret if
+the previous URL was exposed in access logs or monitoring. This route change does
+not add a queue requirement: the inbox is stored before acknowledgement and
+events continue through Laravel's deferred callbacks in the same PHP process.
+
 Every webhook event exposes `$dto`, `$profile`, and `$log`. **The event's `$profile`
 can now be null.** Update existing listeners to check it before accessing profile
 fields or linking an application user. LINE can omit the source user ID, including

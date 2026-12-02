@@ -29,7 +29,7 @@ class WebhookInboxTest extends TestCase
         $content = json_encode(['events' => [$this->event()]], JSON_THROW_ON_ERROR);
         $signature = base64_encode(hash_hmac('sha256', $content, 'test-secret', true));
 
-        $this->call('POST', '/line-webhook/test-secret', [], [], [], [
+        $this->call('POST', '/line-webhook', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_X_LINE_SIGNATURE' => $signature,
         ], $content)->assertNoContent();
@@ -37,6 +37,29 @@ class WebhookInboxTest extends TestCase
         $stored = LINEWebhookEvent::firstOrFail();
         $this->assertSame(LINEWebhookEventStatus::FAILED, $stored->status);
         $this->assertStringContainsString('Failure after acknowledgement', $stored->last_error);
+    }
+
+    public function test_legacy_secret_path_remains_compatible_during_transition(): void
+    {
+        config(['line.bot_channel_secret' => 'test-secret']);
+        $content = json_encode(['events' => []], JSON_THROW_ON_ERROR);
+        $signature = base64_encode(hash_hmac('sha256', $content, 'test-secret', true));
+
+        $this->call('POST', '/line-webhook/test-secret', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_LINE_SIGNATURE' => $signature,
+        ], $content)->assertNoContent();
+    }
+
+    public function test_new_webhook_path_rejects_a_missing_or_invalid_signature(): void
+    {
+        config(['line.bot_channel_secret' => 'test-secret']);
+
+        $this->postJson('/line-webhook', ['events' => []])->assertNotFound();
+        $this->call('POST', '/line-webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_LINE_SIGNATURE' => base64_encode(str_repeat('x', 32)),
+        ], json_encode(['events' => []], JSON_THROW_ON_ERROR))->assertNotFound();
     }
 
     public function test_events_are_committed_before_acknowledgement_and_processed_later(): void

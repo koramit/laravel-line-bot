@@ -10,14 +10,18 @@ class VerifyLINEWebhook
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->route('botChannelSecret') !== config('line.bot_channel_secret')) {
+        $channelSecret = (string) config('line.bot_channel_secret');
+
+        if ($request->route('botChannelSecret') !== null
+            && ! hash_equals($channelSecret, (string) $request->route('botChannelSecret'))) {
             abort(404);
         }
 
-        $hash = hash_hmac('sha256', $request->getContent(), config('line.bot_channel_secret'), true);
+        $hash = hash_hmac('sha256', $request->getContent(), $channelSecret, true);
         $signature = base64_encode($hash);
+        $providedSignature = (string) $request->header('x-line-signature', '');
 
-        if ($request->header('x-line-signature') !== $signature) {
+        if (! hash_equals($signature, $providedSignature)) {
             abort(404);
         }
 
