@@ -4,7 +4,7 @@ namespace Koramit\LaravelLINEBot;
 
 use Exception;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -98,37 +98,36 @@ class LINEMessagingAPI
      */
     protected function makePost(string $endpoint, array $body): LINEMessagingAPIResponseDto
     {
-        $retryKey = Str::uuid()->toString();
         try {
-            $response = Http::withToken(config('line.bot_channel_access_token'))
+            $request = Http::withToken(config('line.bot_channel_access_token'))
                 ->acceptJson()
                 ->connectTimeout(config('line.api_connect_timeout_seconds'))
-                ->timeout(config('line.api_timeout_seconds'))
-                ->retry(
+                ->timeout(config('line.api_timeout_seconds'));
+
+            // Push is the only retry-key-supported API currently exposed here.
+            if ($endpoint === config('line.bot_push_endpoint')) {
+                $request->withHeader('X-Line-Retry-Key', Str::uuid()->toString())->retry(
                     config('line.api_retry_times'),
                     config('line.api_retry_delay_milliseconds'),
-                    function (Exception $exception, PendingRequest $request) use ($endpoint, $retryKey) {
-                        if ($exception->getCode() === 500) {
-                            if ($endpoint !== config('line.bot_reply_endpoint')) {
-                                $request->withHeader('X-Line-Retry-Key', $retryKey);
-                            }
+                    fn (?Exception $exception) => $exception instanceof ConnectionException
+                        || ($exception instanceof RequestException && $exception->response->serverError()),
+                    false,
+                );
+            }
 
-                            return true;
-                        }
-
-                        return $exception instanceof ConnectionException;
-                    },
-                    false)
-                ->post($endpoint, $body);
+            $response = $request->post($endpoint, $body);
         } catch (Exception $e) {
             throw new LINEMessagingAPIRequestException($e->getMessage(), $e->getCode(), []);
         }
 
+        $data = $response->json();
+
         return new LINEMessagingAPIResponseDto(
             $response->status(),
             $response->header('X-Line-Request-Id'),
-            $response->json(),
+            is_array($data) ? $data : [],
             $response->body(),
+            $response->header('X-Line-Accepted-Request-Id') ?: null,
         );
     }
 
@@ -139,7 +138,7 @@ class LINEMessagingAPI
                 'line_user_profile_id' => $profile?->id,
                 'user_id' => $profile?->user_id,
                 'type' => LINEEventType::PUSH,
-                'request_id' => $response->lineRequestId,
+                'request_id' => $response->lineAcceptedRequestId ?? $response->lineRequestId,
                 'request_status' => $response->status,
                 'processed_at' => now(),
                 'payload' => $this->mergeRequestResponseToSentMessages($messageObject, $response),
@@ -178,7 +177,9 @@ class LINEMessagingAPI
         $payload = $messageObject->get();
         $sentMessages = $response->data['sentMessages'] ?? null;
         if (! $sentMessages) {
-            $payload[] = ['errors' => $response->data];
+            if (! $response->isAccepted()) {
+                $payload[] = ['errors' => $response->data];
+            }
 
             return $payload;
         }

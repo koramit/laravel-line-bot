@@ -3,6 +3,7 @@
 namespace Koramit\LaravelLINEBot;
 
 use Illuminate\Support\ServiceProvider;
+use Koramit\LaravelLINEBot\Console\RetryWebhooks;
 
 class LINEBotServiceProvider extends ServiceProvider
 {
@@ -13,6 +14,10 @@ class LINEBotServiceProvider extends ServiceProvider
         ]);
 
         $this->loadRoutesFrom(__DIR__.'/route.php');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([RetryWebhooks::class]);
+        }
     }
 
     public function register(): void

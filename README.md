@@ -25,6 +25,7 @@ LINE_API_TIMEOUT_SECONDS=12
 LINE_API_CONNECT_TIMEOUT_SECONDS=4
 LINE_API_RETRY_TIMES=3
 LINE_API_RETRY_DELAY_MILLISECONDS=200
+LINE_WEBHOOK_PROCESSING_TIMEOUT_SECONDS=300
 ```
 
 ## Upgrading existing installations
@@ -41,6 +42,10 @@ relationship optional and adds `source_type`, `group_id`, and `room_id`. It also
 aligns the profile foreign key with the package's 32-bit profile primary key.
 Existing logs are preserved; their new conversation fields remain null.
 Rollback refuses to make the profile required while logs without a profile exist.
+
+The `create_line_webhook_events_table` migration adds the incoming event inbox.
+Publish and run this migration before enabling the updated webhook handler.
+The inbox starts tracking new deliveries; existing chat logs are not backfilled.
 
 ## Webhooks and optional profiles
 
@@ -89,6 +94,113 @@ public function handle(MessageReceived $event): void
 For a direct chat without a user ID, it returns the failed reply response instead
 of attempting a push without a recipient.
 
+## Durable webhooks without a queue worker
+
+The webhook endpoint stores the entire batch in `line_webhook_events` in a
+database transaction before returning HTTP 204. If storage fails, the endpoint
+returns an error. Enable [LINE webhook redelivery](https://developers.line.biz/en/docs/messaging-api/receiving-messages/#redeliver-a-webhook-that-failed-to-be-received)
+so LINE can retry failed deliveries.
+
+After acknowledgement, Laravel's `defer()` processes each stored event in the
+same PHP process. No queue connection or worker is required by the package.
+The host must retain Laravel's `InvokeDeferredCallbacks` middleware. Prompt
+response delivery also depends on the hosting server's response flushing and
+buffering behavior; deferred work still occupies the PHP worker until it finishes.
+
+Each inbox record stores its payload, status (`pending`, `processing`, `completed`,
+or `failed`), attempt count, last error, completion time, and chat log ID.
+Status is stored as an unsigned tiny integer and cast to `LINEWebhookEventStatus`:
+`PENDING = 1`, `PROCESSING = 2`, `COMPLETED = 3`, and `FAILED = 4`.
+A unique `webhook_event_id` prevents duplicate inbox records. Completed events
+are skipped on redelivery. Failed events can be attempted again, and retries
+reuse their original incoming chat log. Each deferred callback runs independently,
+so one failed event does not prevent the others in that request from being tried.
+
+Failures are reported through Laravel's exception handler. If the PHP process
+stops before finishing, the record remains pending or processing. Run the recovery
+command manually:
+
+```sh
+php artisan line:retry-webhooks
+php artisan line:retry-webhooks --limit=50
+```
+
+The command attempts up to 100 pending, failed, or expired processing records by
+default. It skips completed records and active claims, continues after individual
+failures, and returns a nonzero exit code if any attempt fails. Each selected
+record is attempted once per command run. Failed records remain available for the
+next run; there is no automatic retry limit.
+
+For automatic recovery, add this to the host application's `routes/console.php`:
+
+```php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('line:retry-webhooks')->everyMinute()->withoutOverlapping();
+```
+
+The host must run Laravel's scheduler for that schedule to execute. Without a
+scheduler or manual command run, interrupted work stays stored until another
+delivery of the same event triggers an attempt.
+
+Claims expire after `LINE_WEBHOOK_PROCESSING_TIMEOUT_SECONDS` (default 300 seconds).
+Set this **longer than the maximum duration of an entire processing attempt**,
+including its synchronous listeners. Before expiry, an atomic database claim
+prevents another attempt from processing the same event. After expiry, recovery
+assumes the old attempt has stopped. If it is actually still running, listener
+actions can overlap; the old attempt cannot overwrite the newer claim's status.
+
+Event completion means the event was dispatched and its synchronous listeners
+returned successfully. If the host chooses queued listeners, their execution and
+retry remain the host's responsibility. Custom calls to `HandleWebhook::process()`
+or `HandleWebhook::__invoke()` must run outside an existing database transaction
+so synchronous listener failures can be observed before marking completion.
+
+Listeners must tolerate repeated attempts. A listener may perform an action and
+then throw, or the process may stop before completion is recorded. Use the stable
+`$event->dto->webhookEventId` to prevent duplicate application actions; the inbox
+does not guarantee that each external side effect occurs exactly once. Delayed
+recovery also does not renew the original reply token. Check [LINE's reply-token
+restrictions](https://developers.line.biz/en/reference/messaging-api/nojs/#send-reply-message)
+and account for expired or already-used tokens when handling recovered events.
+
+## Push request retries
+
+Every `push()` call generates a UUID and sends it as `X-Line-Retry-Key` on the
+first attempt. Automatic retries reuse the same key, recipient, and message body.
+Only push requests automatically retry connection failures and HTTP 5xx responses.
+`LINE_API_RETRY_TIMES` controls the maximum number of attempts, including the
+initial attempt; `LINE_API_RETRY_DELAY_MILLISECONDS` controls the retry delay.
+Reply, loading-animation, and validation requests make one attempt without a
+retry key. HTTP 4xx responses, including 429, are not automatically retried.
+
+LINE returns HTTP 409 with `X-Line-Accepted-Request-Id` when it has already accepted
+the request. This stops retries. The response DTO keeps the actual HTTP status,
+raw body, parsed data, and both request IDs:
+
+```php
+$response = (new LINEMessagingAPI)->push($lineUserId, $message);
+
+if ($response->isAccepted()) {
+    // LINE accepted the request: HTTP 2xx, or HTTP 409 with an accepted request ID.
+}
+
+$response->lineRequestId;         // ID of the current HTTP request.
+$response->lineAcceptedRequestId; // ID of the originally accepted request, if supplied.
+```
+
+`logPush()` stores the accepted request ID when available and retains the actual
+HTTP status. Acceptance does not guarantee that the recipient received a message.
+See [LINE's retry documentation](https://developers.line.biz/en/docs/messaging-api/retrying-api-request/).
+
+Each separate `push()` call generates a new key. This protection covers automatic
+HTTP retries within that call; re-running a listener that calls `push()` again
+still requires application-level protection against repeated actions.
+
+After exhausted connection retries, the client throws `LINEMessagingAPIRequestException`.
+HTTP errors return a response DTO. Non-array or non-JSON response data is normalized
+to an empty array, while the HTTP status and raw response body remain available.
+
 ## Tests
 
 ```sh
@@ -96,4 +208,6 @@ composer install
 composer test
 ```
 
-Integration tests use Laravel Testbench and an in-memory SQLite database.
+Integration tests use Laravel Testbench and an in-memory SQLite database. They
+cover profile handling, storage before acknowledgement, duplicate delivery,
+deferred failures, retry recovery, claim ownership, and outgoing HTTP retry behavior.

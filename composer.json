@@ -41,5 +41,10 @@
     "scripts": {
         "lint": "pint",
         "test": "phpunit"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Koramit\\LaravelLINEBot\\Tests\\": "tests/"
+        }
     }
 }

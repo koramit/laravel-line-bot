@@ -33,7 +33,7 @@ Source review dated 2026-11-18. Implementation updates are recorded below. Integ
 - The controller returns success before deferred processing finishes. Processing failures occur after LINE has received success.
 - The handler also has no deduplication by `webhookEventId`, so repeated deliveries can repeat application actions.
 - Suggested fix: durably store incoming work before acknowledgement, then process with retry and deduplication. Keep reply-token timing in mind when choosing the processing flow.
-- Status: Not fixed.
+- Status: Implemented without a queue worker. The endpoint commits a dedicated event inbox before acknowledgement, then uses deferred processing. Unique event IDs skip completed duplicates; atomic, expiring claims protect active work, and retries reuse the incoming chat log. `line:retry-webhooks` recovers pending, failed, and expired processing records manually or via the host scheduler. Integration tests cover HTTP acknowledgement/storage failures, duplicate delivery, independent deferred failures, retry recovery, and claim ownership on SQLite. Listeners must tolerate repeated attempts, and the claim timeout must exceed processing duration. Production database engines remain untested.
 
 ## P5 — Push retry keys do not protect the initial request
 
@@ -43,4 +43,4 @@ Source review dated 2026-11-18. Implementation updates are recorded below. Integ
 - The current endpoint check can also add retry keys to unsupported endpoints after an HTTP 500.
 - Suggested fix: attach one stable key from the first attempt for supported endpoints, restrict retry policy by endpoint, and handle an already-accepted retry response appropriately.
 - Reference: https://developers.line.biz/en/docs/messaging-api/retrying-api-request/
-- Status: Not fixed.
+- Status: Fixed. Push requests include a UUID retry key from the first attempt and reuse it for bounded connection-error and HTTP 5xx retries. Other currently exposed endpoints are not automatically retried and receive no retry key. HTTP 409 stops retries; the response DTO exposes the accepted request ID and `isAccepted()` without changing the HTTP status. Push logs retain the accepted request ID and do not label accepted responses as errors. Tests cover stable first-attempt keys, connection/server failures, exhaustion, client errors, unsupported endpoints, reply fallback, and accepted retry responses. Separate calls to `push()` still generate separate keys.

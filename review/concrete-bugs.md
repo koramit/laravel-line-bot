@@ -41,4 +41,4 @@ Source review dated 2026-11-18. Highest-priority bugs are tracked separately in 
 - `$response->json()` can return null or another non-array value, but the DTO requires an array.
 - An empty or HTML error response can trigger a `TypeError`, obscuring the HTTP failure. DTO construction occurs outside the request try/catch.
 - Suggested fix: normalize or validate parsed response data while preserving HTTP status and raw response body.
-- Status: Not fixed.
+- Status: Fixed alongside P5. Non-array parsed response data is normalized to an empty array; HTTP status and raw body remain intact. Tests cover exhausted HTML server errors and empty, null, string, numeric, and boolean response bodies.

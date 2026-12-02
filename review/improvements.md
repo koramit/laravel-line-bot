@@ -22,11 +22,11 @@ Source review dated 2026-11-18. These are recommendations; implementation decisi
 
 ## I3 — Add automated integration tests
 
-- No test suite was found during the initial review. A Testbench/PHPUnit suite now covers profile creation, anonymous webhooks, supported event dispatch, profile-fetch failures, outgoing log creation, reply fallback, and the schema upgrade on SQLite.
+- No test suite was found during the initial review. A Testbench/PHPUnit suite now covers profile creation, anonymous webhooks, supported event dispatch, profile-fetch failures, outgoing log creation, reply fallback, schema upgrades, durable webhook storage, duplicate delivery, deferred failures, recovery commands, and claim ownership on SQLite.
 - Cover migration installation on the intended database, model creation, webhook dispatch, duplicate delivery, HTTP failures and retries, account linking, and message construction.
 - Use HTTP fakes for API behavior and representative LINE event fixtures.
 - The review included small local reproductions for mass-assignment protection and the leading-placeholder bug, but not full Laravel integration testing.
-- Status: Partially implemented. Remaining coverage includes production database engines, webhook durability/deduplication, request retries, account linking, and message construction.
+- Status: Partially implemented. Outgoing HTTP retry coverage now includes retry-key reuse, transport/server failures, accepted retries, endpoint restrictions, and non-JSON responses. Remaining coverage includes production database engines and real parallel database contention, account linking, and message construction.
 
 ## I4 — Provide and document a Laravel notification channel
 

@@ -2,78 +2,24 @@
 
 namespace Koramit\LaravelLINEBot\Tests;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Koramit\LaravelLINEBot\DTOs\LINEEventDto;
 use Koramit\LaravelLINEBot\DTOs\LINEMessagingAPIResponseDto;
 use Koramit\LaravelLINEBot\Events;
 use Koramit\LaravelLINEBot\HandleWebhook;
-use Koramit\LaravelLINEBot\LINEBotServiceProvider;
 use Koramit\LaravelLINEBot\LINEMessageObject;
 use Koramit\LaravelLINEBot\LINEMessagingAPI;
 use Koramit\LaravelLINEBot\Models\LINEBotChatLog;
 use Koramit\LaravelLINEBot\Models\LINEUserProfile;
-use Orchestra\Testbench\TestCase;
 
 class WebhookProfileTest extends TestCase
 {
-    protected function getPackageProviders($app): array
-    {
-        return [LINEBotServiceProvider::class];
-    }
-
-    protected function defineEnvironment($app): void
-    {
-        $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', [
-            'driver' => 'sqlite',
-            'database' => ':memory:',
-            'foreign_key_constraints' => true,
-        ]);
-        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
-    }
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Model::reguard();
-        Schema::create('users', function (Blueprint $table) {
-            $table->id();
-        });
-        $this->initialMigration()->up();
-        $this->upgradeMigration()->up();
-    }
-
-    private function initialMigration(): object
-    {
-        return require __DIR__.'/../src/database/migrations/2025_02_17_042120_create_line_user_profiles_table.php';
-    }
-
-    private function upgradeMigration(): object
-    {
-        return require __DIR__.'/../src/database/migrations/2026_11_18_000001_allow_webhooks_without_user_profiles.php';
-    }
-
-    private function event(array $source = ['type' => 'user'], string $type = 'message'): array
-    {
-        return [
-            'type' => $type,
-            'source' => $source,
-            'timestamp' => 1700000000000,
-            'webhookEventId' => '01FZ74A0TDDPYRVKNK77XKC3ZR',
-            'deliveryContext' => ['isRedelivery' => false],
-            'mode' => 'active',
-            'replyToken' => 'reply-token',
-            'message' => ['id' => '123', 'type' => 'text', 'text' => 'Hello'],
-        ];
-    }
-
     public function test_missing_user_ids_are_logged_separately_without_creating_profiles(): void
     {
         Event::fake([Events\MessageReceived::class]);
@@ -109,6 +55,7 @@ class WebhookProfileTest extends TestCase
         $code = $profile->verify_code;
         $this->assertNotEmpty($code);
         $this->assertNull($profile->profile);
+        $payload['events'][0]['webhookEventId'] = (string) Str::ulid();
         (new HandleWebhook)($payload);
 
         $this->assertSame(1, LINEUserProfile::count());

@@ -8,9 +8,13 @@ use Koramit\LaravelLINEBot\HandleWebhook;
 
 class LINEWebhookController
 {
-    public function __invoke(Request $request, HandleWebhook $action)
+    public function __invoke(Request $request, HandleWebhook $action): JsonResponse
     {
-        defer(fn () => $action($request->all()));
+        $ids = $action->store($request->all());
+
+        foreach ($ids as $id) {
+            defer(fn () => $action->process($id));
+        }
 
         return new JsonResponse(status: 204);
     }
