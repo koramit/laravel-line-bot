@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('line_user_profiles', function (Blueprint $table) {
             $table->increments('id');
-            $table->string('verify_code', config('line.verify_code_length', 4))->nullable();
+            $table->string('verify_code', 12)->nullable();
             $table->dateTime('verified_at')->nullable();
             $table->string('line_user_id', 33)->unique();
             $table->string('profile', 2048)->nullable();

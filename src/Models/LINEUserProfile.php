@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Random\RandomException;
 
 /**
@@ -91,7 +92,10 @@ class LINEUserProfile extends Model
 
     public function genVerifyCode(): void
     {
-        $codeLength = (int) config('line.bot_verify_code_length');
+        $codeLength = (int) config('line.bot_verify_code_length', 4);
+        if ($codeLength < 1 || $codeLength > 12) {
+            throw new InvalidArgumentException('line.bot_verify_code_length must be between 1 and 12 digits.');
+        }
 
         do {
             try {

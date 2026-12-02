@@ -24,7 +24,7 @@ Source review dated 2026-11-18. Highest-priority bugs are tracked separately in 
 - The migration reads `line.verify_code_length`, while generation reads `line.bot_verify_code_length`.
 - Setting six-digit codes can leave a four-character database column, causing insertion failure or truncation depending on the database configuration.
 - Suggested fix: use consistent configuration and provide a schema update for existing installations if needed.
-- Status: Not fixed.
+- Status: Fixed. Code generation uses `line.bot_verify_code_length` with a four-digit fallback and accepts 1–12 digits. Fresh installations and an upgrade migration use a nullable `varchar(12)` independent of the configured digit count. The upgrade refuses to truncate existing codes longer than 12 characters. Existing codes and profile links are preserved; rollback retains the wider capacity to avoid truncation. Tests cover configured/default/boundary lengths, invalid lengths, preserved pending codes, upgrade data preservation, truncation protection, and compiled MySQL create/alter SQL. Runtime migration tests use SQLite; no MySQL/PostgreSQL server has been tested.
 
 ## B4 — Events without a source user ID cannot be stored
 

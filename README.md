@@ -47,6 +47,30 @@ The `create_line_webhook_events_table` migration adds the incoming event inbox.
 Publish and run this migration before enabling the updated webhook handler.
 The inbox starts tracking new deliveries; existing chat logs are not backfilled.
 
+The `expand_line_user_profile_verify_code_column` migration widens `verify_code`
+to a nullable `varchar(12)` for existing installations. It refuses to change the
+column if an existing code exceeds 12 characters. Publish and run it before
+generating codes longer than the old column allowed. Existing codes and profile
+links are preserved. Its rollback intentionally retains the wider column to
+avoid truncating codes; earlier package versions can still use that column.
+
+## Verification-code length
+
+Use `LINE_BOT_VERIFY_CODE_LENGTH` (Laravel config key
+`line.bot_verify_code_length`) to choose 1–12 digits in new codes.
+The default is four digits. Lengths outside this range throw
+`InvalidArgumentException` before replacing a code. For example:
+
+```dotenv
+LINE_BOT_VERIFY_CODE_LENGTH=6
+```
+
+The database column has a fixed storage capacity of 12 characters, independent
+of the generated digit count. Changing from four to six digits therefore does not
+require another column resize once the expansion migration has run. Previously
+issued codes keep their original value and length. The old
+`line.verify_code_length` key is no longer used by the package.
+
 ## Webhooks and optional profiles
 
 Every webhook event exposes `$dto`, `$profile`, and `$log`. **The event's `$profile`

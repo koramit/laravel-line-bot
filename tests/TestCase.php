@@ -38,6 +38,7 @@ abstract class TestCase extends OrchestraTestCase
         $this->initialMigration()->up();
         $this->upgradeMigration()->up();
         (require __DIR__.'/../src/database/migrations/2026_11_18_000002_create_line_webhook_events_table.php')->up();
+        (require __DIR__.'/../src/database/migrations/2026_12_02_000001_expand_line_user_profile_verify_code_column.php')->up();
     }
 
     protected function initialMigration(): object
