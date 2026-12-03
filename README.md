@@ -68,6 +68,11 @@ codes because their issue times are unknown. Existing account links are preserve
 Users with pending codes can request a fresh one from the bot after the upgrade.
 Rollback clears any outstanding codes before removing expiration.
 
+The `clear_completed_line_webhook_payloads` migration makes the inbox `payload`
+nullable and clears it from records that have already completed. The chat log
+keeps each event's payload, so no event content is lost. Rollback refuses to
+make the payload required while cleared records exist.
+
 ## Account verification
 
 An identified LINE webhook issues a code for an unverified LINE profile when it
@@ -198,6 +203,9 @@ buffering behavior; deferred work still occupies the PHP worker until it finishe
 
 Each inbox record stores its payload, status (`pending`, `processing`, `completed`,
 or `failed`), attempt count, last error, completion time, and chat log ID.
+Completing an event clears its inbox payload, because the chat log already keeps
+the event; pending, processing, and failed records keep theirs for retries.
+Completed records are kept so their `webhook_event_id` can detect redelivery.
 Status is stored as an unsigned tiny integer and cast to `LINEWebhookEventStatus`:
 `PENDING = 1`, `PROCESSING = 2`, `COMPLETED = 3`, and `FAILED = 4`.
 A unique `webhook_event_id` prevents duplicate inbox records. Completed events

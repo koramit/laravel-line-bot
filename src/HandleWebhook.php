@@ -99,9 +99,12 @@ class HandleWebhook
             $this->dispatch($dto, $profile, $log);
 
             return DB::transaction(function () use ($id, $token, $log) {
+                // The chat log keeps the event. A completed record keeps only its ID and status,
+                // which is enough to skip a redelivery, so the payload is not stored twice.
                 $completed = LINEWebhookEvent::query()->whereKey($id)->where('processing_token', $token)->update([
                     'status' => LINEWebhookEventStatus::COMPLETED,
                     'completed_at' => now(),
+                    'payload' => null,
                     'processing_token' => null,
                     'claimed_at' => null,
                     'last_error' => null,

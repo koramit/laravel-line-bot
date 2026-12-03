@@ -102,6 +102,7 @@ class WebhookInboxTest extends TestCase
         $this->assertSame(0, DB::transactionLevel());
         $this->assertSame(LINEWebhookEventStatus::PENDING, LINEWebhookEvent::firstOrFail()->status);
         $this->assertSame(LINEWebhookEventStatus::PENDING->value, DB::table('line_webhook_events')->value('status'));
+        $this->assertSame('Hello', LINEWebhookEvent::firstOrFail()->payload['message']['text']);
         $this->assertSame(0, LINEBotChatLog::count());
 
         app(DeferredCallbackCollection::class)->invoke();
@@ -112,6 +113,8 @@ class WebhookInboxTest extends TestCase
         $this->assertSame(1, $stored->attempts);
         $this->assertNotNull($stored->completed_at);
         $this->assertNotNull($stored->chatLog->processed_at);
+        $this->assertNull($stored->payload);
+        $this->assertSame('Hello', $stored->chatLog->payload['message']['text']);
     }
 
     public function test_storage_failure_returns_an_error_instead_of_acknowledging(): void
@@ -159,7 +162,8 @@ class WebhookInboxTest extends TestCase
         $this->assertSame(1, LINEWebhookEvent::count());
         $this->assertSame(1, LINEBotChatLog::count());
         $this->assertSame(1, LINEWebhookEvent::firstOrFail()->attempts);
-        $this->assertFalse(LINEWebhookEvent::firstOrFail()->payload['deliveryContext']['isRedelivery']);
+        $this->assertNull(LINEWebhookEvent::firstOrFail()->payload);
+        $this->assertFalse(LINEBotChatLog::firstOrFail()->payload['deliveryContext']['isRedelivery']);
     }
 
     public function test_database_enforces_unique_event_ids(): void
@@ -193,6 +197,7 @@ class WebhookInboxTest extends TestCase
         $this->assertStringContainsString('Temporary listener failure', $stored->last_error);
         $this->assertNull($stored->chatLog->processed_at);
         $this->assertNull($stored->processing_token);
+        $this->assertSame('Hello', $stored->payload['message']['text']);
 
         $this->assertTrue($handler->process($id));
         $this->assertFalse($handler->process($id));
@@ -201,6 +206,26 @@ class WebhookInboxTest extends TestCase
         $this->assertSame(LINEWebhookEventStatus::COMPLETED, $stored->fresh()->status);
         $this->assertSame(2, $stored->fresh()->attempts);
         $this->assertNull($stored->fresh()->last_error);
+        $this->assertNull($stored->fresh()->payload);
+    }
+
+    public function test_payload_migration_clears_completed_records_and_blocks_rollback_while_cleared(): void
+    {
+        $migration = $this->clearCompletedPayloadsMigration();
+        $migration->down();
+        $completed = $this->event();
+        $pending = $this->event();
+        DB::table('line_webhook_events')->insert([
+            ['webhook_event_id' => $completed['webhookEventId'], 'payload' => json_encode($completed), 'status' => LINEWebhookEventStatus::COMPLETED->value],
+            ['webhook_event_id' => $pending['webhookEventId'], 'payload' => json_encode($pending), 'status' => LINEWebhookEventStatus::PENDING->value],
+        ]);
+
+        $migration->up();
+
+        $this->assertNull(LINEWebhookEvent::where('webhook_event_id', $completed['webhookEventId'])->value('payload'));
+        $this->assertSame($pending, LINEWebhookEvent::where('webhook_event_id', $pending['webhookEventId'])->firstOrFail()->payload);
+        $this->expectException(RuntimeException::class);
+        $migration->down();
     }
 
     public function test_a_deferred_failure_does_not_prevent_other_events_from_processing(): void

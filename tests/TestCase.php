@@ -40,11 +40,17 @@ abstract class TestCase extends OrchestraTestCase
         (require __DIR__.'/../src/database/migrations/2026_11_18_000002_create_line_webhook_events_table.php')->up();
         (require __DIR__.'/../src/database/migrations/2026_12_02_000001_expand_line_user_profile_verify_code_column.php')->up();
         (require __DIR__.'/../src/database/migrations/2026_12_02_000002_add_line_account_verification_limits.php')->up();
+        $this->clearCompletedPayloadsMigration()->up();
     }
 
     protected function initialMigration(): object
     {
         return require __DIR__.'/../src/database/migrations/2025_02_17_042120_create_line_user_profiles_table.php';
+    }
+
+    protected function clearCompletedPayloadsMigration(): object
+    {
+        return require __DIR__.'/../src/database/migrations/2026_12_03_000001_clear_completed_line_webhook_payloads.php';
     }
 
     protected function upgradeMigration(): object
