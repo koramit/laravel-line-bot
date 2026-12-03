@@ -15,11 +15,6 @@ class VerifyLINEWebhook
             abort(404);
         }
 
-        if ($request->route('botChannelSecret') !== null
-            && ! hash_equals($channelSecret, (string) $request->route('botChannelSecret'))) {
-            abort(404);
-        }
-
         $hash = hash_hmac('sha256', $request->getContent(), $channelSecret, true);
         $signature = base64_encode($hash);
         $providedSignature = (string) $request->header('x-line-signature', '');

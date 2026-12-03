@@ -41,16 +41,18 @@ class WebhookInboxTest extends TestCase
         $this->assertStringContainsString('Failure after acknowledgement', $stored->last_error);
     }
 
-    public function test_legacy_secret_path_remains_compatible_during_transition(): void
+    public function test_webhook_path_with_channel_secret_returns_not_found_even_with_a_valid_signature(): void
     {
         config(['line.bot_channel_secret' => 'test-secret']);
-        $content = json_encode(['events' => []], JSON_THROW_ON_ERROR);
+        $content = json_encode(['events' => [$this->event()]], JSON_THROW_ON_ERROR);
         $signature = base64_encode(hash_hmac('sha256', $content, 'test-secret', true));
 
         $this->call('POST', '/line-webhook/test-secret', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_X_LINE_SIGNATURE' => $signature,
-        ], $content)->assertNoContent();
+        ], $content)->assertNotFound();
+
+        $this->assertSame(0, LINEWebhookEvent::count());
     }
 
     public function test_new_webhook_path_rejects_a_missing_or_invalid_signature(): void
@@ -95,7 +97,7 @@ class WebhookInboxTest extends TestCase
     {
         $handler = app(HandleWebhook::class);
         $payload = ['events' => [$this->event()]];
-        $request = Request::create('/line-webhook/secret', 'POST', $payload);
+        $request = Request::create('/line-webhook', 'POST', $payload);
         $response = (new LINEWebhookController)($request, $handler);
 
         $this->assertSame(204, $response->getStatusCode());
@@ -121,7 +123,7 @@ class WebhookInboxTest extends TestCase
     {
         Schema::drop('line_webhook_events');
         $this->withoutMiddleware(VerifyLINEWebhook::class)
-            ->postJson('/line-webhook/secret', ['events' => [$this->event()]])
+            ->postJson('/line-webhook', ['events' => [$this->event()]])
             ->assertStatus(500);
 
         $this->assertSame(0, LINEBotChatLog::count());
@@ -131,7 +133,7 @@ class WebhookInboxTest extends TestCase
     public function test_batch_storage_is_atomic_when_one_event_is_invalid(): void
     {
         $this->withoutMiddleware(VerifyLINEWebhook::class)
-            ->postJson('/line-webhook/secret', ['events' => [$this->event(), ['type' => 'message']]])
+            ->postJson('/line-webhook', ['events' => [$this->event(), ['type' => 'message']]])
             ->assertStatus(500);
 
         $this->assertSame(0, LINEWebhookEvent::count());
@@ -142,7 +144,7 @@ class WebhookInboxTest extends TestCase
     public function test_empty_webhook_is_acknowledged_without_creating_work(): void
     {
         $this->withoutMiddleware(VerifyLINEWebhook::class)
-            ->postJson('/line-webhook/secret', ['events' => []])->assertNoContent();
+            ->postJson('/line-webhook', ['events' => []])->assertNoContent();
         $this->assertSame(0, LINEWebhookEvent::count());
     }
 
